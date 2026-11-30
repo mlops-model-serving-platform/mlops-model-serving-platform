@@ -1,0 +1,50 @@
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main
+from app.main import app
+
+client = TestClient(app)
+
+
+def test_health():
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok"}
+
+
+def test_predict_valid(monkeypatch):
+    # On mocke l'appel à l'inférence : pas besoin du vrai service
+    monkeypatch.setattr(main, "call_inference", lambda f: {"class_id": 0, "label": "setosa"})
+    r = client.post("/predict", json={"features": [5.1, 3.5, 1.4, 0.2]})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["label"] == "setosa"
+    assert body["class_id"] == 0
+    assert "id" in body and "latency_ms" in body
+
+
+@pytest.mark.parametrize("payload", [
+    {"features": [1, 2, 3]},   # trop court
+    {"features": "abc"},       # mauvais type
+    {},                        # champ manquant
+])
+def test_predict_invalid_input(payload):
+    assert client.post("/predict", json=payload).status_code == 422
+
+
+def test_predict_inference_down(monkeypatch):
+    def boom(*a, **k):
+        raise httpx.ConnectError("down")
+    monkeypatch.setattr(main.httpx, "post", boom)
+    r = client.post("/predict", json={"features": [5.1, 3.5, 1.4, 0.2]})
+    assert r.status_code == 503
+
+
+def test_predictions_list(monkeypatch):
+    monkeypatch.setattr(main, "call_inference", lambda f: {"class_id": 1, "label": "versicolor"})
+    client.post("/predict", json={"features": [6.0, 2.9, 4.5, 1.5]})
+    r = client.get("/predictions?limit=5")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)

@@ -12,13 +12,15 @@ pipeline {
       steps {
         sh 'python3 -m venv .venv'
         sh '. .venv/bin/activate && pip install --upgrade pip pytest'
+        sh '. .venv/bin/activate && pip install -r api/requirements.txt -r inference/requirements.txt'
       }
     }
 
     stage('Test') {
-      steps { sh '. .venv/bin/activate && cd ci-sandbox && pytest' }
+      steps { sh '. .venv/bin/activate && bash run_tests.sh' }
     }
 
+    // TEMPORARY: builds the sandbox image until Student 3 pushes the real Dockerfiles
     stage('Build Docker Images') {
       steps { sh 'docker build -t $IMAGE ./ci-sandbox' }
     }

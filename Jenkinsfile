@@ -11,8 +11,8 @@ pipeline {
     stage('Build') {
       steps {
         sh 'python3 -m venv .venv'
-        sh '. .venv/bin/activate && pip install --upgrade pip pytest'
-        sh '. .venv/bin/activate && pip install -r api/requirements.txt -r inference/requirements.txt'
+        sh '. .venv/bin/activate && pip install --retries 10 --timeout 60 pytest'
+        sh '. .venv/bin/activate && pip install --retries 10 --timeout 60 -r api/requirements.txt -r inference/requirements.txt'
       }
     }
 

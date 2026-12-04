@@ -68,3 +68,12 @@ def test_predict_negative_values(monkeypatch):
     monkeypatch.setattr(main, "call_inference", lambda f: {"class_id": 0, "label": "setosa"})
     r = client.post("/predict", json={"features": [-1.0, -2.0, -3.0, -4.0]})
     assert r.status_code == 200
+
+
+def test_metrics_endpoint(monkeypatch):
+    monkeypatch.setattr(main, "call_inference", lambda f: {"class_id": 0, "label": "setosa"})
+    client.post("/predict", json={"features": [5.1, 3.5, 1.4, 0.2]})
+    r = client.get("/metrics")
+    assert r.status_code == 200
+    assert "predict_requests_total" in r.text
+    assert "predict_latency_seconds" in r.text

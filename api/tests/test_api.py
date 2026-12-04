@@ -48,3 +48,23 @@ def test_predictions_list(monkeypatch):
     r = client.get("/predictions?limit=5")
     assert r.status_code == 200
     assert isinstance(r.json(), list)
+
+def test_predictions_limit_out_of_bounds():
+    assert client.get("/predictions?limit=0").status_code == 422
+    assert client.get("/predictions?limit=101").status_code == 422
+
+
+def test_predict_too_many_features():
+    r = client.post("/predict", json={"features": [1, 2, 3, 4, 5]})
+    assert r.status_code == 422
+
+
+def test_predict_null_feature():
+    r = client.post("/predict", json={"features": [1, 2, None, 4]})
+    assert r.status_code == 422
+
+
+def test_predict_negative_values(monkeypatch):
+    monkeypatch.setattr(main, "call_inference", lambda f: {"class_id": 0, "label": "setosa"})
+    r = client.post("/predict", json={"features": [-1.0, -2.0, -3.0, -4.0]})
+    assert r.status_code == 200

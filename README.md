@@ -65,9 +65,63 @@ bash run_tests.sh
 
 19 tests pour l'API (dont les tests de la base avec mocks) et 4 pour l'inférence, dont un test de qualité du modèle (accuracy >= 0.85).
 
+## Docker et Docker Compose (Student 3)
+
+### Conteneurisation (Dockerfiles multi-stage)
+
+- **`api/Dockerfile`** : build multi-stage basé sur `python:3.11-slim` (étape `builder` pour installer les dépendances dans `/install`, puis image finale allégée exécutée sous l'utilisateur non-root `appuser`, exposant le port `8000`).
+- **`inference/Dockerfile`** : build multi-stage basé sur `python:3.11-slim`, exécute `python model/train.py` pendant le build pour générer `/app/model/model.pkl`, puis tourne sous l'utilisateur non-root `appuser` (port `8001`).
+- **`.dockerignore`** dans `api/` et `inference/` : exclut les tests, environnements virtuels, caches et fichiers `.env` du contexte de build.
+
+### Orchestration (`docker-compose.yml`)
+
+- **Services** : `db` (`postgres:16-alpine`), `inference` (port interne `8001`) et `api` (port publié `8000:8000`), reliés par le réseau bridge `mlops-net`.
+- **Persistance** : volume nommé `pgdata` pour PostgreSQL et montage en lecture seule de `./db/init.sql`.
+- **Healthchecks et ordre de démarrage** : `pg_isready` pour `db` et sondes HTTP Python (`urllib.request`) sur `/health` pour `inference` et `api` ; `api` attend `condition: service_healthy` sur `db` et `inference`.
+
+### Instructions d'exécution
+
+1. Copier le fichier d'environnement exemple (ne jamais commiter `.env`) :
+
+```bash
+cp .env.example .env
+```
+
+2. Construire et lancer la plateforme en arrière-plan :
+
+```bash
+docker compose up -d --build
+```
+
+3. Vérifier que les trois conteneurs sont au statut `healthy` :
+
+```bash
+docker compose ps
+```
+
+4. Tester les endpoints de l'API (Linux/Git Bash) :
+
+```bash
+curl http://localhost:8000/health
+curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" -d '{"features": [5.1, 3.5, 1.4, 0.2]}'
+curl "http://localhost:8000/predictions?limit=5"
+curl http://localhost:8000/metrics
+```
+
+*(Sous Windows PowerShell, utiliser `Invoke-RestMethod` pour le `POST /predict` :)*
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/predict -ContentType "application/json" -Body '{"features": [5.1, 3.5, 1.4, 0.2]}'
+```
+
+5. Arrêter les conteneurs (ajouter `-v` uniquement pour réinitialiser la base de données) :
+
+```bash
+docker compose down
+```
+
 ## Sections à compléter par l'équipe
 
 - Base de données et stockage (Student 2)
-- Docker et Docker Compose (Student 3)
 - Pipeline Jenkins (Student 4)
 - Déploiement Kubernetes (Student 5)

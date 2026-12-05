@@ -1,1 +1,7 @@
-# TODO: configmap (non-secret config like INFERENCE_URL)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mlops-config
+data:
+  INFERENCE_URL: "http://inference:8001"
+  MODEL_PATH: "/app/model/model.pkl"

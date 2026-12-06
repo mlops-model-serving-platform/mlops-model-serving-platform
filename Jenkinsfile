@@ -2,7 +2,6 @@ pipeline {
   agent any
   environment {
     REGISTRY = 'docker.io/hadjersilmi0000'
-    IMAGE    = 'mlops-ci-sandbox'
     TAG      = "${env.GIT_COMMIT.take(7)}"
   }
   stages {
@@ -20,13 +19,18 @@ pipeline {
       steps { sh '. .venv/bin/activate && bash run_tests.sh' }
     }
 
-    // TEMPORARY: builds the sandbox image until Student 3 pushes the real Dockerfiles
     stage('Build Docker Images') {
-      steps { sh 'docker build -t $IMAGE ./ci-sandbox' }
+      steps {
+        sh 'docker build -t mlops-api ./api'
+        sh 'docker build -t mlops-inference ./inference'
+      }
     }
 
     stage('Tag Images') {
-      steps { sh 'docker tag $IMAGE $REGISTRY/$IMAGE:$TAG' }
+      steps {
+        sh 'docker tag mlops-api $REGISTRY/mlops-api:$TAG'
+        sh 'docker tag mlops-inference $REGISTRY/mlops-inference:$TAG'
+      }
     }
 
     stage('Push Images') {
@@ -34,13 +38,14 @@ pipeline {
         withCredentials([usernamePassword(credentialsId: 'dockerhub',
                          usernameVariable: 'REG_USER', passwordVariable: 'REG_PASS')]) {
           sh 'echo "$REG_PASS" | docker login -u "$REG_USER" --password-stdin'
-          sh 'docker push $REGISTRY/$IMAGE:$TAG'
+          sh 'docker push $REGISTRY/mlops-api:$TAG'
+          sh 'docker push $REGISTRY/mlops-inference:$TAG'
         }
       }
     }
   }
   post {
     failure { echo "Pipeline FAILED at commit ${env.GIT_COMMIT.take(7)}. Nothing was deployed." }
-    success { echo "Pipeline OK. Image: ${REGISTRY}/${IMAGE}:${TAG}" }
+    success { echo "Pipeline OK. Images: ${REGISTRY}/mlops-api:${TAG} and ${REGISTRY}/mlops-inference:${TAG}" }
   }
 }

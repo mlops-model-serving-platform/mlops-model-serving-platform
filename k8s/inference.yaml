@@ -18,6 +18,18 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8001
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 15
+            periodSeconds: 10
           env:
             - name: MODEL_PATH
               valueFrom:

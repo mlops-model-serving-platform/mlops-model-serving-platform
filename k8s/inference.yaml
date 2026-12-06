@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: inference
-          image: mlops-inference:local
+          image: hadjersilmi0000/mlops-inference:31d2708
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8001

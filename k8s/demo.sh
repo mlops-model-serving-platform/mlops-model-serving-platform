@@ -14,13 +14,19 @@ run kubectl get pods,svc,pvc
 pause
 
 step "2. Access the app (api exposed through a tunnel)"
-kubectl port-forward service/api ${LOCAL_PORT}:8000 >/dev/null 2>&1 &
+pkill -f "port-forward service/api ${LOCAL_PORT}" 2>/dev/null; sleep 1
+kubectl port-forward service/api ${LOCAL_PORT}:8000 >/tmp/pf.log 2>&1 &
 PF=$!
 trap 'kill $PF 2>/dev/null' EXIT
-sleep 3
-run curl -s http://localhost:${LOCAL_PORT}/health
+for i in $(seq 1 15); do
+  curl -s -o /dev/null http://localhost:${LOCAL_PORT}/health && break
+  sleep 1
+done
+echo '$ curl http://localhost:8095/health'
+curl -s http://localhost:${LOCAL_PORT}/health || { echo "Tunnel failed:"; cat /tmp/pf.log; }
 echo
-run curl -s -X POST http://localhost:${LOCAL_PORT}/predict -H "Content-Type: application/json" -d '{"features": [6.7, 3.0, 5.2, 2.3]}'
+echo '$ curl -X POST http://localhost:8095/predict -H "Content-Type: application/json" -d {"features": [6.7, 3.0, 5.2, 2.3]}'
+curl -s -X POST http://localhost:${LOCAL_PORT}/predict -H "Content-Type: application/json" -d '{"features": [6.7, 3.0, 5.2, 2.3]}'
 echo
 pause
 
@@ -64,6 +70,8 @@ run kubectl get pods
 pause
 
 step "8. Basic monitoring"
+echo "Waiting for metrics (up to 60 s)..."
+for i in $(seq 1 12); do kubectl top pods 2>/dev/null | grep -q "^api" && break; sleep 5; done
 run kubectl top pods
 run kubectl logs deploy/api --tail=5
 echo

@@ -43,6 +43,17 @@ pipeline {
         }
       }
     }
+
+    stage('Deploy') {
+      steps {
+        withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+          sh 'kubectl set image deployment/api api=$REGISTRY/mlops-api:$TAG'
+          sh 'kubectl set image deployment/inference inference=$REGISTRY/mlops-inference:$TAG'
+          sh 'kubectl rollout status deployment/api --timeout=300s'
+          sh 'kubectl rollout status deployment/inference --timeout=300s'
+        }
+      }
+    }
   }
   post {
     failure { echo "Pipeline FAILED at commit ${env.GIT_COMMIT.take(7)}. Nothing was deployed." }

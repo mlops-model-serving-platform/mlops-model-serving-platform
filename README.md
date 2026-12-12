@@ -12,7 +12,7 @@ Application qui expose un modèle de machine learning (Iris, scikit-learn) via u
 | Student 2 (asma00ik) | Base de données et stockage (PostgreSQL) |
 | Student 3 (lizaslm) | Conteneurisation (Dockerfiles, Docker Compose) |
 | Student 4 (hadjerSilmi-0000) | CI/CD (Jenkins, registre d'images) |
-| Student 5 | Kubernetes et monitoring |
+| Student 5 (Roumaissa-Kenn-H)| Kubernetes et monitoring |
 
 ## Architecture
 

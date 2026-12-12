@@ -62,9 +62,9 @@ def test_get_database_url_from_env(monkeypatch):
 def test_get_database_url_built_from_postgres_vars(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("POSTGRES_USER", "mlops")
-    monkeypatch.setenv("POSTGRES_PASSWORD", "s3cr@t")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "s3cr@t pass")
     monkeypatch.setenv("POSTGRES_DB", "predictions_db")
-    assert db.get_database_url() == "postgresql://mlops:s3cr%40t@db:5432/predictions_db"
+    assert db.get_database_url() == "postgresql://mlops:s3cr%40t%20pass@db:5432/predictions_db"
 
 
 def test_get_database_url_missing_raises(monkeypatch):

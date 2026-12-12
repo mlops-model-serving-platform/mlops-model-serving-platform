@@ -3,7 +3,7 @@
 from datetime import datetime
 import os
 import time
-from urllib.parse import quote_plus
+from urllib.parse import quote
 
 import psycopg2
 from psycopg2.extras import Json, RealDictCursor
@@ -37,7 +37,7 @@ def get_database_url() -> str:
     if user and password and db_name:
         host = os.getenv("POSTGRES_HOST", "db")
         port = os.getenv("POSTGRES_PORT", "5432")
-        return f"postgresql://{quote_plus(user)}:{quote_plus(password)}@{host}:{port}/{quote_plus(db_name)}"
+        return f"postgresql://{quote(user, safe='')}:{quote(password, safe='')}@{host}:{port}/{quote(db_name, safe='')}"
 
     raise RuntimeError(
         "DATABASE_URL (or POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB) must be set"

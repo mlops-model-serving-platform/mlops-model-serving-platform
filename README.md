@@ -120,8 +120,67 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8000/predict -ContentType "
 docker compose down
 ```
 
+## Base de données et stockage (Student 2)
+
+### Schéma PostgreSQL (`db/init.sql`)
+
+La table `predictions` stocke chaque requête d'inférence, son résultat et sa latence :
+
+| Colonne | Type | Rôle |
+|---|---|---|
+| `id` | `SERIAL PRIMARY KEY` | Identifiant unique auto-incrémenté |
+| `input` | `JSONB NOT NULL` | Vecteur d'entrée (`{"features": [...]}`) |
+| `class_id` | `INT NOT NULL` | Classe prédite (`0`, `1` ou `2`) |
+| `label` | `TEXT NOT NULL` | Nom de l'espèce Iris |
+| `latency_ms` | `FLOAT NOT NULL` | Latence mesurée côté API (ms) |
+| `created_at` | `TIMESTAMP NOT NULL DEFAULT now()` | Horodatage d'enregistrement |
+
+Un index `idx_predictions_created_at` sur `predictions (created_at DESC)` accélère la lecture des dernières prédictions (`GET /predictions`).
+
+### Couche d'accès et résilience (`api/app/db.py`)
+
+- **Bibliothèque** : `psycopg2-binary` (déclarée dans `api/requirements.txt`).
+- **Connexion** : lecture de `DATABASE_URL` (ou construction encodée via `urllib.parse.quote` à partir de `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_HOST`, `POSTGRES_PORT`).
+- **Tolérance au démarrage** : `connect_with_retry()` réessaie la connexion sur `OperationalError` (`DB_CONNECT_RETRIES=5`, `DB_CONNECT_DELAY=2.0` par défaut) si la base démarre après l'API.
+- **Initialisation idempotente** : `ensure_schema()` exécute `CREATE TABLE IF NOT EXISTS` et crée l'index dès la première connexion en complément de `db/init.sql`.
+- **Fonctions exposées** : `save_prediction(features, class_id, label, latency_ms) -> int` et `get_predictions(limit=10) -> list[dict]`.
+
+### Persistance, secrets et sauvegarde
+
+- **Docker Compose** : volume nommé `pgdata` monté sur `/var/lib/postgresql/data` et montage en lecture seule de `./db/init.sql` dans `/docker-entrypoint-initdb.d/init.sql`.
+- **Kubernetes (`k8s/postgres.yaml`)** : `PersistentVolumeClaim` `db-pvc` (`1Gi`, `ReadWriteOnce`) avec `subPath: pgdata` et stratégie `Recreate`, `ConfigMap` `db-init` pour `db/init.sql`, et `Service` `db` sur le port `5432`.
+- **Secrets** : aucun mot de passe réel dans Git ; `.env.example` fournit des valeurs factices pour Docker Compose (`.env` est exclu par `.gitignore`) et `k8s/secret.example.yaml` sert de modèle pour Kubernetes.
+
+Créer le `ConfigMap` et le `Secret` avant d'appliquer `k8s/` :
+
+```bash
+kubectl create configmap db-init --from-file=init.sql=db/init.sql
+kubectl create secret generic mlops-secret \
+  --from-literal=POSTGRES_USER=mlops_user \
+  --from-literal=POSTGRES_PASSWORD='<password>' \
+  --from-literal=POSTGRES_DB=mlops_db \
+  --from-literal=DATABASE_URL='postgresql://mlops_user:<password>@db:5432/mlops_db'
+```
+
+- **Sauvegarde (production)** : automatisable via un `CronJob` Kubernetes exécutant `pg_dump` vers un stockage objet (MinIO/S3).
+
+### Vérification et tests
+
+- **Tests CI** : 7 tests unitaires avec mocks dans `api/tests/test_db.py` et isolation des tests d'endpoints dans `api/tests/conftest.py`.
+- **Vérifier la table sous Docker Compose** :
+
+```bash
+docker compose exec db psql -U mlops_user -d mlops_db -c "SELECT * FROM predictions;"
+```
+
+- **Vérifier la persistance** : envoyer une requête `POST /predict`, exécuter `docker compose down` (sans `-v`) puis `docker compose up -d`, et vérifier que `GET /predictions` retourne toujours l'enregistrement.
+- **Vérifier la table sous Kubernetes** :
+
+```bash
+kubectl exec -it <db-pod> -- psql -U <user> -d <db> -c "\d predictions"
+```
+
 ## Sections à compléter par l'équipe
 
-- Base de données et stockage (Student 2)
 - Pipeline Jenkins (Student 4)
 - Déploiement Kubernetes (Student 5)

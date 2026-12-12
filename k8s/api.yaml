@@ -14,10 +14,22 @@ spec:
     spec:
       containers:
         - name: api
-          image: mlops-api:local
+          image: hadjersilmi0000/mlops-api:31d2708
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 10
           env:
             - name: DATABASE_URL
               valueFrom:

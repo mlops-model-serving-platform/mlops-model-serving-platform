@@ -22,6 +22,7 @@ class PredictResponse(BaseModel):
     class_id: int
     label: str
     latency_ms: float
+    model_version: str = "iris-v1"
 
 
 def call_inference(features: list[float]) -> dict:
@@ -54,6 +55,7 @@ def predict(req: PredictRequest):
         "class_id": result["class_id"],
         "label": result["label"],
         "latency_ms": latency_ms,
+        "model_version": "iris-v1",
     }
 
 @app.get("/predictions")

@@ -140,7 +140,7 @@ Un index `idx_predictions_created_at` sur `predictions (created_at DESC)` accél
 ### Couche d'accès et résilience (`api/app/db.py`)
 
 - **Bibliothèque** : `psycopg2-binary` (déclarée dans `api/requirements.txt`).
-- **Connexion** : lecture de `DATABASE_URL` (ou construction sécurisée via `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_HOST`, `POSTGRES_PORT`).
+- **Connexion** : lecture de `DATABASE_URL` (ou construction encodée via `urllib.parse.quote` à partir de `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_HOST`, `POSTGRES_PORT`).
 - **Tolérance au démarrage** : `connect_with_retry()` réessaie la connexion sur `OperationalError` (`DB_CONNECT_RETRIES=5`, `DB_CONNECT_DELAY=2.0` par défaut) si la base démarre après l'API.
 - **Initialisation idempotente** : `ensure_schema()` exécute `CREATE TABLE IF NOT EXISTS` et crée l'index dès la première connexion en complément de `db/init.sql`.
 - **Fonctions exposées** : `save_prediction(features, class_id, label, latency_ms) -> int` et `get_predictions(limit=10) -> list[dict]`.
@@ -149,7 +149,19 @@ Un index `idx_predictions_created_at` sur `predictions (created_at DESC)` accél
 
 - **Docker Compose** : volume nommé `pgdata` monté sur `/var/lib/postgresql/data` et montage en lecture seule de `./db/init.sql` dans `/docker-entrypoint-initdb.d/init.sql`.
 - **Kubernetes (`k8s/postgres.yaml`)** : `PersistentVolumeClaim` `db-pvc` (`1Gi`, `ReadWriteOnce`) avec `subPath: pgdata` et stratégie `Recreate`, `ConfigMap` `db-init` pour `db/init.sql`, et `Service` `db` sur le port `5432`.
-- **Secrets** : aucun mot de passe dans Git ; modèle local dans `.env.example` (`.env` ignoré par `.gitignore`) et modèle Kubernetes dans `k8s/secret.example.yaml` (le vrai `Secret` `mlops-secret` est créé via `kubectl create secret`).
+- **Secrets** : aucun mot de passe réel dans Git ; `.env.example` fournit des valeurs factices pour Docker Compose (`.env` est exclu par `.gitignore`) et `k8s/secret.example.yaml` sert de modèle pour Kubernetes.
+
+Créer le `ConfigMap` et le `Secret` avant d'appliquer `k8s/` :
+
+```bash
+kubectl create configmap db-init --from-file=init.sql=db/init.sql
+kubectl create secret generic mlops-secret \
+  --from-literal=POSTGRES_USER=mlops_user \
+  --from-literal=POSTGRES_PASSWORD='<password>' \
+  --from-literal=POSTGRES_DB=mlops_db \
+  --from-literal=DATABASE_URL='postgresql://mlops_user:<password>@db:5432/mlops_db'
+```
+
 - **Sauvegarde (production)** : automatisable via un `CronJob` Kubernetes exécutant `pg_dump` vers un stockage objet (MinIO/S3).
 
 ### Vérification et tests

@@ -413,6 +413,4 @@ kubectl port-forward service/api 8000:8000 &
 
 Alert demo: `kubectl scale deployment api --replicas=0`, wait about 1 minute, `ApiDown` is firing in Prometheus > Alerts; then `kubectl scale deployment api --replicas=1`.
 
-## Contribution rules
 
-Branches: `main` (stable, triggers Jenkins), `dev` (integration), `feature/<name>`. Every change goes through a pull request. No password, token or kubeconfig is committed.

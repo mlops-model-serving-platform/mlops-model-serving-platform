@@ -388,10 +388,26 @@ kubectl delete -f k8s/
 
 ## Bonus features
 
-| Bonus | Where | Status |
-|---|---|---|
-| Container vulnerability scanning | Jenkins stage "Security Scan (Trivy)" | Done (build #23) |
-| Prometheus and Grafana monitoring | `k8s/monitoring/` | Done |
+Bonus 1 — Trivy vulnerability scanning
+Implemented
+Jenkins pipeline:
+- Scans Docker images.
+- Detects HIGH and CRITICAL vulnerabilities.
+- Reports vulnerabilities.
+- Fails the security gate when fixable CRITICAL vulnerabilities are found.
+Annex pages 9–10 show the scan and its results
+
+Bonus 2 — Prometheus and Grafana
+Implemented
+implementation includes:
+- Prometheus scraping API metrics.
+- cAdvisor container metrics.
+- Grafana dashboard.
+- Request rate and p95 latency.
+- CPU and memory monitoring.
+- Two alert rules: ApiDown and HighPredictionLatency.
+- Actual alert testing by scaling the API to zero replicas.
+Annex pages 22–23 contain the monitoring evidence.
 
 ### Prometheus and Grafana (Student 5)
 

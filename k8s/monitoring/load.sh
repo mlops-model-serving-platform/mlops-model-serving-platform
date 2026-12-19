@@ -1,3 +1,6 @@
+#!/usr/bin/env bash
+# Sends prediction requests so the dashboard has data.
+# Requires: kubectl port-forward service/api 8000:8000   (in another terminal)
 N="${1:-200}"
 for i in $(seq 1 "$N"); do
   curl -s -o /dev/null -X POST http://localhost:8000/predict \
